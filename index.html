@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QR Code Generator</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #1a1a1a;
+      color: #e0e0e0;
+      min-height: 100vh;
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 500px;
+      width: 100%;
+      background: #2d2d2d;
+      border: 2px solid #404040;
+      padding: 40px;
+      border-radius: 8px;
+    }
+
+    h1 {
+      background: #383838;
+      border: 1px solid #505050;
+      padding: 15px;
+      margin-bottom: 30px;
+      text-align: center;
+      font-size: 24px;
+      color: #e0e0e0;
+    }
+
+    .input-section {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      font-weight: bold;
+      margin-bottom: 8px;
+      font-size: 14px;
+      color: #e0e0e0;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #505050;
+      background: #1a1a1a;
+      color: #e0e0e0;
+      font-size: 16px;
+      border-radius: 4px;
+      transition: border-color 0.3s ease;
+    }
+
+    input[type="text"]:focus {
+      border-color: #4a9eff;
+      outline: none;
+    }
+
+    input[type="text"]::placeholder {
+      color: #666666;
+    }
+
+    .error-message {
+      color: #ff6b6b;
+      font-size: 14px;
+      margin-top: 8px;
+      display: none;
+    }
+
+    .generate-button {
+      background: #4a9eff;
+      border: 1px solid #3a8eef;
+      padding: 12px 24px;
+      width: 100%;
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: bold;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+    }
+
+    .generate-button:hover {
+      background: #3a8eef;
+    }
+
+    .qr-result {
+      margin-top: 30px;
+      padding: 30px;
+      background: #383838;
+      border: 1px solid #505050;
+      border-radius: 4px;
+      text-align: center;
+      display: none;
+    }
+
+    .qr-display {
+      margin-bottom: 20px;
+    }
+
+    .download-buttons {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .download-btn {
+      background: #2d2d2d;
+      border: 1px solid #505050;
+      padding: 10px 16px;
+      color: #e0e0e0;
+      font-size: 14px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+    }
+
+    .download-btn:hover {
+      background: #3d3d3d;
+    }
+
+    @media (max-width: 600px) {
+      .container {
+        padding: 30px 20px;
+        border-radius: 0;
+        max-width: 100%;
+      }
+
+      h1 {
+        font-size: 20px;
+        padding: 12px;
+      }
+
+      .qr-result {
+        padding: 20px;
+      }
+
+      .download-buttons {
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .download-btn {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>QR Code Generator</h1>
+
+    <div class="input-section">
+      <label for="url-input">Enter URL</label>
+      <input type="text" id="url-input" placeholder="https://example.com">
+      <div id="error-message" class="error-message"></div>
+    </div>
+
+    <button id="generate-btn" class="generate-button">Generate QR Code</button>
+
+    <div id="qr-result" class="qr-result">
+      <div id="qrcode" class="qr-display"></div>
+      <div class="download-buttons">
+        <button id="download-png" class="download-btn">Download PNG</button>
+        <button id="download-svg" class="download-btn">Download SVG</button>
+        <button id="download-jpg" class="download-btn">Download JPG</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script>
+    // Variable declarations
+    const urlInput = document.getElementById('url-input');
+    const generateBtn = document.getElementById('generate-btn');
+    const errorMessage = document.getElementById('error-message');
+    const qrResult = document.getElementById('qr-result');
+    const qrcodeDiv = document.getElementById('qrcode');
+    const downloadPngBtn = document.getElementById('download-png');
+    const downloadSvgBtn = document.getElementById('download-svg');
+    const downloadJpgBtn = document.getElementById('download-jpg');
+
+    let qrCodeInstance = null;
+
+    // URL validation function
+    function validateAndFormatURL(input) {
+      const trimmed = input.trim();
+
+      if (trimmed === '') {
+        return null;
+      }
+
+      if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+        return 'https://' + trimmed;
+      }
+
+      return trimmed;
+    }
+
+    // Error display functions
+    function showError(message) {
+      errorMessage.textContent = message;
+      errorMessage.style.display = 'block';
+    }
+
+    function hideError() {
+      errorMessage.style.display = 'none';
+      errorMessage.textContent = '';
+    }
+
+    // Clear QR code function
+    function clearQRCode() {
+      qrcodeDiv.innerHTML = '';
+      qrCodeInstance = null;
+      qrResult.style.display = 'none';
+    }
+
+    // Generate QR code function
+    function generateQRCode(url) {
+      clearQRCode();
+
+      qrCodeInstance = new QRCode(qrcodeDiv, {
+        text: url,
+        width: 256,
+        height: 256,
+        colorDark: "#000000",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.H
+      });
+
+      qrResult.style.display = 'block';
+    }
+
+    // Generate button click handler
+    generateBtn.addEventListener('click', () => {
+      const input = urlInput.value;
+      const formattedURL = validateAndFormatURL(input);
+
+      if (formattedURL === null) {
+        showError('Please enter a URL');
+        return;
+      }
+
+      hideError();
+      generateQRCode(formattedURL);
+    });
+
+    // Input field event handler (clear error on typing)
+    urlInput.addEventListener('input', () => {
+      hideError();
+    });
+
+    // Enter key support
+    urlInput.addEventListener('keypress', (event) => {
+      if (event.key === 'Enter') {
+        generateBtn.click();
+      }
+    });
+
+    // Get canvas element function
+    function getCanvasElement() {
+      return qrcodeDiv.querySelector('canvas');
+    }
+
+    // Download image function
+    function downloadImage(format) {
+      const canvas = getCanvasElement();
+
+      if (!canvas) {
+        return;
+      }
+
+      let dataUrl;
+      const timestamp = Date.now();
+      const filename = `qrcode-${timestamp}.${format}`;
+
+      if (format === 'png') {
+        dataUrl = canvas.toDataURL('image/png');
+      } else if (format === 'jpg') {
+        // Create white background for JPG
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = canvas.width;
+        tempCanvas.height = canvas.height;
+        const ctx = tempCanvas.getContext('2d');
+
+        // Fill white background
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+
+        // Draw QR code on top
+        ctx.drawImage(canvas, 0, 0);
+
+        dataUrl = tempCanvas.toDataURL('image/jpeg', 0.95);
+      } else if (format === 'svg') {
+        // Convert canvas to SVG
+        const imgData = canvas.toDataURL('image/png');
+        const svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}">
+      <image href="${imgData}" width="${canvas.width}" height="${canvas.height}"/>
+    </svg>`;
+
+        const blob = new Blob([svgString], { type: 'image/svg+xml' });
+        const url = URL.createObjectURL(blob);
+
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        return;
+      }
+
+      // For PNG and JPG
+      const link = document.createElement('a');
+      link.href = dataUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    // Download button event listeners
+    downloadPngBtn.addEventListener('click', () => {
+      downloadImage('png');
+    });
+
+    downloadSvgBtn.addEventListener('click', () => {
+      downloadImage('svg');
+    });
+
+    downloadJpgBtn.addEventListener('click', () => {
+      downloadImage('jpg');
+    });
+  </script>
+</body>
+</html>
